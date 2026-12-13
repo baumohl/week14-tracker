@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 14 playoff tracker</title>
+<meta name="description" content="A live fantasy football playoff tracker for the final week of a league's regular season. It shows each matchup's live score and win probability, simulated playoff odds and seed chances for every team, and the projected bracket. Dark scoreboard look, like a sports odds board or playoff picture.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a110e;--card:#131d19;--line:#24332d;--ink:#eef4ef;--dim:#93a49b;--acc:#b8f23c;--gold:#f5c542;--red:#ff5a5f;--blue:#5ab0ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
+h1,h2,.num,.big{font-family:"Barlow Condensed",Barlow,sans-serif}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:4px 0 6px;font-weight:800}
+h2{font-size:26px;font-weight:800;margin:36px 0 12px}
+.sub{color:var(--dim);margin:0}
+.status{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 22px;color:var(--dim);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--dim)}
+.dot.live{background:var(--red);box-shadow:0 0 0 0 var(--red);animation:p 1.6s infinite}
+@keyframes p{70%{box-shadow:0 0 0 8px transparent}}
+@media(prefers-reduced-motion:reduce){.dot.live{animation:none}}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}
+.g{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;padding:3px 0}
+.row .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font:800 26px/1 "Barlow Condensed",sans-serif}
+.row .p{color:var(--dim);font-size:13px;width:62px;text-align:right}
+.row.lead .s{color:var(--acc)}
+.wp{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:8px 0 4px;background:var(--line)}
+.wp i{display:block;height:100%}
+.wpl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+.tag{font-size:12px;color:var(--dim)}
+.board{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.t{display:grid;grid-template-columns:minmax(0,1.3fr) 70px 64px minmax(0,2fr);gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.t:first-child{border-top:0}
+.t.h{font-size:12px;color:var(--dim);padding-block:8px}
+.t .nm{font-weight:600}
+.t .rc{font-size:13px;color:var(--dim)}
+.t .big{font-size:28px;font-weight:800;text-align:right}
+.seeds{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--line)}
+.seeds i{display:block;height:100%;font:600 11px/22px Barlow,sans-serif;color:#0a110e;text-align:center;overflow:hidden;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--dim);padding:10px 14px;border-top:1px solid var(--line)}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.cut{border-top:2px dashed var(--red)!important}
+@media(max-width:640px){.t{grid-template-columns:minmax(0,1fr) 60px;}.t .bar{grid-column:1/-1}.t .pf,.t.h .pf{display:none}.t.h .bar{display:none}}
+.bracket{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.br{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.br h3{margin:0 0 8px;font:800 18px "Barlow Condensed",sans-serif;color:var(--dim)}
+.sd{display:flex;gap:10px;align-items:center;padding:4px 0}
+.sd .k{font:800 22px/1 "Barlow Condensed",sans-serif;width:28px;color:var(--acc)}
+.sd .k.g1{color:var(--gold)}
+.out{color:var(--red)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.note h3{margin:0 0 6px;font:800 20px "Barlow Condensed",sans-serif}
+.note p{margin:0;color:var(--dim);font-size:15px}
+.hero{position:relative;overflow:hidden;color:#fff;background:
+ repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgba(255,255,255,.13) calc(10% - 2px) 10%),
+ repeating-linear-gradient(0deg,rgba(0,0,0,.10) 0 48px,transparent 48px 96px),
+ radial-gradient(120% 90% at 70% 0%,#2f7a3c,#14401f 55%,#0a1f10);border-bottom:4px solid var(--acc)}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(transparent,rgba(10,17,14,.75));pointer-events:none}
+.hero .in{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:28px 16px 26px}
+.kick{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px;color:#d6f5c0}
+.hero h1{font-size:clamp(40px,8vw,76px);line-height:.95;margin:10px 0 8px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.lede{max-width:60ch;margin:0 0 22px;font-size:17px;color:#e3f0e6}
+.chairs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+@media(max-width:820px){.chairs{grid-template-columns:repeat(4,minmax(0,1fr))}.ch.cut{grid-column:span 2}}
+@media(max-width:460px){.chairs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ch{position:relative;overflow:hidden;border-radius:14px 14px 6px 6px;background:rgba(5,15,9,.72);border:1px solid rgba(255,255,255,.18);padding:12px 10px 10px;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;backdrop-filter:blur(2px)}
+.ch .fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(184,242,60,.55),rgba(184,242,60,.18));transition:height .8s ease}
+.ch.bye .fill{background:linear-gradient(180deg,rgba(245,197,66,.6),rgba(245,197,66,.2))}
+.ch.cut{border:2px solid var(--red);background:rgba(60,8,12,.8)}
+.ch.cut .fill{background:linear-gradient(180deg,rgba(255,90,95,.55),rgba(255,90,95,.15))}
+.ch>*{position:relative}
+.ch .seat{position:absolute;top:10px;left:10px;font:800 13px "Barlow Condensed",sans-serif;letter-spacing:.02em;color:#d6f5c0}
+.ch.cut .seat{color:#ffb3b5}
+.ch .pc{font:800 clamp(30px,4vw,42px)/1 "Barlow Condensed",sans-serif}
+.ch .tn{font-weight:600;font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch .mv{font-size:12px;color:#cfe3d4}
+@media(prefers-reduced-motion:reduce){.ch .fill{transition:none}}
+.potd{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:rgba(5,15,9,.72);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px 14px}
+.potd b{font:800 20px "Barlow Condensed",sans-serif;color:var(--acc)}
+.potd .vs{font:800 24px/1 "Barlow Condensed",sans-serif}
+.potd .why{color:#cfe3d4;font-size:14px;flex:1 1 260px}
+.upd{margin:12px 0 0;font-size:13px;color:#cfe3d4}
+.ticker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 14px}
+@media(max-width:900px){.ticker{grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))}}
+.tk{background:rgba(5,15,9,.78);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 10px}
+.tk div{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.tk span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk b{font:800 20px/1.1 "Barlow Condensed",sans-serif}
+.tk .up b{color:var(--acc)}
+.tk i{display:block;font-style:normal;font-size:11px;color:#cfe3d4;margin-top:2px}
+.foot{margin-top:36px;color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<header class="hero">
+<div class="in">
+<div class="kick"><span class="dot" id="dot"></span><span>GoldenShower League · Week 14 · final week</span></div>
+<h1 id="headline">Seven teams. Six chairs.</h1>
+<p class="lede" id="lede">One team goes home this week. The odds below update as the points come in.</p>
+<div class="ticker" id="ticker"></div>
+<div class="chairs" id="chairs"></div>
+<div class="potd" id="potd"></div>
+<p class="upd" id="upd">Waiting for live scores…</p>
+</div>
+</header>
+<main>
+<h2 style="margin-top:8px">Scoreboard</h2>
+<section><div class="games" id="games"></div></section>
+
+<h2>Playoff odds</h2>
+<div class="board" id="board"></div>
+
+<h2>Projected bracket <span class="tag" id="bnote">if every team scores its current ESPN projection</span></h2>
+<div class="bracket" id="bracket"></div>
+
+<h2>Bubble watch</h2>
+<div class="notes" id="notes"></div>
+
+<p class="foot">Odds come from 20,000 simulations of the rest of the week, centered on ESPN's live projections. Seeds: record first, then points for (PF). Top two seeds get a bye; bracket is 1 vs 4/5 winner, 2 vs 3/6 winner.</p>
+</main>
+<script>
+{
+const BASE={live:false,teams:[
+{id:"gs",name:"GoldenShower",w:9,l:4,pf:1582,score:0,proj:121},
+{id:"wgs",name:"WGS",w:8,l:5,pf:1414.84,score:0,proj:109},
+{id:"br",name:"Breece Lightning",w:8,l:5,pf:1401.88,score:0,proj:108},
+{id:"rc",name:"Rule Changes",w:7,l:6,pf:1470.14,score:0,proj:113},
+{id:"tt",name:"TOOTINMOSTLIKELY",w:7,l:6,pf:1463.48,score:0,proj:113},
+{id:"rm",name:"When in Rome",w:7,l:6,pf:1435.7,score:0,proj:110},
+{id:"bj",name:"Let's Just Bija",w:7,l:6,pf:1355.4,score:0,proj:104},
+{id:"bk",name:"Bark Knight",w:5,l:8,pf:1300,score:0,proj:100},
+{id:"ik",name:"InKIND",w:5,l:8,pf:1300,score:0,proj:100},
+{id:"pp",name:"Postpartum",w:4,l:9,pf:1300,score:0,proj:100}],
+games:[["bk","wgs"],["br","bj"],["ik","rm"],["tt","pp"],["rc","gs"]]};
+const COL=["#f5c542","#b8f23c","#7fd8a6","#5ab0ff","#8f8cff","#c78bff"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f1=x=>(+x).toFixed(1),f2=x=>(+x).toFixed(2);
+const pct=x=>x>=.995&&x<1?"&gt;99%":x<=.005&&x>0?"&lt;1%":Math.round(x*100)+"%";
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function sdOf(t){const r=Math.max(0,t.proj-t.score);return t.done?0:Math.sqrt(r*5.5)}
+function seedOrder(ts,fin){return ts.map((t,i)=>({i,w:t.w+fin[i].win,pf:t.pf+fin[i].pts})).sort((a,b)=>b.w-a.w||b.pf-a.pf).map(x=>x.i)}
+function simulate(D,N){
+  const ts=D.teams,idx=Object.fromEntries(ts.map((t,i)=>[t.id,i]));
+  const sd=ts.map(sdOf),n=ts.length;
+  const seeds=ts.map(()=>new Array(7).fill(0)),gw=D.games.map(()=>0);
+  const cond=ts.map(()=>({wIn:0,w:0,lIn:0,l:0}));
+  const gIn=D.games.map(()=>[new Array(n).fill(0),new Array(n).fill(0)]),gN=D.games.map(()=>[0,0]);
+  for(let k=0;k<N;k++){
+    const pts=ts.map((t,i)=>Math.max(t.score,t.proj+sd[i]*gauss()));
+    const fin=ts.map((t,i)=>({pts:pts[i],win:0}));
+    D.games.forEach(([a,b],g)=>{const A=idx[a],B=idx[b];if(pts[A]>pts[B]){fin[A].win=1;gw[g]++}else fin[B].win=1});
+    const ord=seedOrder(ts,fin);
+    ord.forEach((ti,r)=>{seeds[ti][Math.min(r,6)]++;const c=cond[ti];if(fin[ti].win){c.w++;if(r<6)c.wIn++}else{c.l++;if(r<6)c.lIn++}});
+    D.games.forEach(([a],g)=>{const o=fin[idx[a]].win?0:1;gN[g][o]++;for(let r=0;r<6;r++)gIn[g][o][ord[r]]++});
+  }
+  const swing=D.games.map((_,g)=>{const[x,y]=gN[g];if(!x||!y)return 0;let s=0;for(let i=0;i<n;i++)s+=Math.abs(gIn[g][0][i]/x-gIn[g][1][i]/y);return s/2});
+  return{seeds:seeds.map(s=>s.map(x=>x/N)),gw:gw.map(x=>x/N),cond,idx,swing};
+}
+function render(D){
+  const ts=D.teams,S=simulate(D,20000),idx=S.idx;
+  // ticker
+  $("ticker").innerHTML=D.games.map(([a,b],g)=>{const A=ts[idx[a]],B=ts[idx[b]];const l=(t,o)=>`<div class="${t.score>o.score?"up":""}"><span>${esc(t.name)}</span><b>${f1(t.score)}</b></div>`;
+    return `<div class="tk">${l(A,B)}${l(B,A)}<i>${D.live?(A.done&&B.done?"Final":`Win odds ${pct(S.gw[g])} – ${pct(1-S.gw[g])}`):"Not started"}</i></div>`}).join("");
+  // games
+  $("games").innerHTML=D.games.map(([a,b],g)=>{
+    const A=ts[idx[a]],B=ts[idx[b]],pa=S.gw[g];
+    const row=(t,p,lead)=>`<div class="row${lead?" lead":""}"><span class="n">${esc(t.name)}</span><span class="s">${f1(t.score)}</span><span class="p">proj ${f1(t.proj)}</span></div>`;
+    return `<div class="g">${row(A,pa,A.score>B.score)}${row(B,1-pa,B.score>A.score)}
+    <div class="wp"><i style="width:${pa*100}%;background:var(--acc)"></i><i style="width:${(1-pa)*100}%;background:var(--blue)"></i></div>
+    <div class="wpl"><span>${pct(pa)} win</span><span>${pct(1-pa)} win</span></div></div>`}).join("");
+  // board
+  const rows=ts.map((t,i)=>({t,i,inP:S.seeds[i].slice(0,6).reduce((a,b)=>a+b,0),bye:S.seeds[i][0]+S.seeds[i][1],s:S.seeds[i]})).sort((a,b)=>b.inP-a.inP||b.bye-a.bye||(b.t.pf-a.t.pf));
+  const live=rows.filter(r=>r.inP>0.0005);
+  let html=`<div class="t h"><span>Team</span><span class="pf" style="text-align:right">Bye</span><span style="text-align:right">Playoffs</span><span class="bar">Seed chances</span></div>`;
+  live.forEach((r,k)=>{
+    const segs=r.s.slice(0,6).map((p,j)=>p>0.004?`<i style="width:${p*100}%;background:${COL[j]}" title="Seed ${j+1}: ${pct(p)}">${p>.09?j+1:""}</i>`:"").join("");
+    html+=`<div class="t${k===6?" cut":""}"><span><div class="nm">${esc(r.t.name)}</div><div class="rc">${r.t.w}-${r.t.l} · PF ${f2(r.t.pf+r.t.score)}${D.live?" live":""}</div></span>
+    <span class="big pf" style="font-size:20px;color:var(--dim)">${pct(r.bye)}</span><span class="big" style="color:${r.inP>.5?"var(--acc)":"var(--red)"}">${pct(r.inP)}</span>
+    <span class="bar"><div class="seeds">${segs}</div></span></div>`});
+  html+=`<div class="legend">${COL.map((c,j)=>`<span><b style="background:${c}"></b>Seed ${j+1}${j<2?" (bye)":""}</span>`).join("")}</div>`;
+  $("board").innerHTML=html;
+  // bracket at projections
+  const fin=ts.map(t=>({pts:t.proj,win:0}));
+  D.games.forEach(([a,b])=>{const A=idx[a],B=idx[b];fin[ts[A].proj>=ts[B].proj?A:B].win=1});
+  const ord=seedOrder(ts,fin),nm=j=>esc(ts[ord[j]].name),rec=j=>`${ts[ord[j]].w+fin[ord[j]].win}-${ts[ord[j]].l+1-fin[ord[j]].win}`;
+  const sd=(j)=>`<div class="sd"><span class="k${j===0?" g1":""}">${j+1}</span><span>${nm(j)} <span class="tag">${rec(j)} · ${f2(ts[ord[j]].pf+fin[ord[j]].pts)}</span></span></div>`;
+  $("bracket").innerHTML=`<div class="br"><h3>Top half</h3>${sd(0)}<div class="tag" style="padding-left:38px">bye, then faces</div>${sd(3)}${sd(4)}</div>
+  <div class="br"><h3>Bottom half</h3>${sd(1)}<div class="tag" style="padding-left:38px">bye, then faces</div>${sd(2)}${sd(5)}</div>
+  <div class="br"><h3>Going home</h3><div class="sd"><span class="k out">✕</span><span>${nm(6)} <span class="tag">${rec(6)} · ${f2(ts[ord[6]].pf+fin[ord[6]].pts)}</span></span></div></div>`;
+  // bubble notes: teams with 1%..99%
+  const bub=rows.filter(r=>r.inP>0.005&&r.inP<0.995);
+  $("notes").innerHTML=bub.length?bub.map(r=>{const c=S.cond[r.i];const pw=c.w?c.wIn/c.w:null,pl=c.l?c.lIn/c.l:null;
+    return `<div class="note"><h3>${esc(r.t.name)} · ${pct(r.inP)}</h3><p>${pw!=null?`With a win: <b style="color:var(--acc)">${pct(pw)}</b>. `:"Can't win now. "}${pl!=null?`With a loss: <b style="color:var(--red)">${pct(pl)}</b>.`:"Can't lose now."}</p></div>`}).join(""):`<div class="note"><h3>All settled</h3><p>Every spot is locked in.</p></div>`;
+  // hero chairs: top 7 contenders
+  const top=rows.slice(0,7);
+  $("chairs").innerHTML=top.map((r,k)=>{
+    const prev=PREV[r.t.id],d=prev==null?0:Math.round((r.inP-prev)*100);
+    const seat=k===6?"Standing":(r.bye>.5?"Bye seat":r.inP>.995?"Locked in":"Seat "+(k+1));
+    const mv=d?`<span class="mv" style="color:${d>0?"var(--acc)":"#ffb3b5"}">${d>0?"▲":"▼"} ${Math.abs(d)} since last update</span>`:`<span class="mv">${r.t.w}-${r.t.l} · ${pct(r.bye)} bye</span>`;
+    return `<div class="ch${k===6?" cut":r.bye>.5?" bye":""}"><span class="fill" style="height:${Math.max(4,r.inP*100)}%"></span><span class="seat">${seat}</span><span class="pc">${pct(r.inP)}</span><span class="tn">${esc(r.t.name)}</span>${mv}</div>`}).join("");
+  if(D.live)rows.forEach(r=>PREV[r.t.id]=r.inP);
+  // game of the day
+  let gi=0;S.swing.forEach((s,g)=>{if(s>S.swing[gi])gi=g});
+  const [ga,gb]=D.games[gi],GA=ts[idx[ga]],GB=ts[idx[gb]];
+  $("potd").innerHTML=S.swing[gi]>.005?`<b>Game of the day</b><span class="vs">${esc(GA.name)} ${f1(GA.score)} – ${f1(GB.score)} ${esc(GB.name)}</span><span class="why">${(()=>{const sw=i=>{const c=S.cond[i];return c.w&&c.l?{i,pw:c.wIn/c.w,pl:c.lIn/c.l}:null};const xs=[sw(idx[ga]),sw(idx[gb])].filter(Boolean).sort((p,q)=>Math.abs(q.pw-q.pl)-Math.abs(p.pw-p.pl));const x=xs[0];return x?`The biggest swing on the board: ${esc(ts[x.i].name)} is ${pct(x.pw)} to make it with a win, ${pct(x.pl)} with a loss.`:"The biggest swing on the board."})()}</span>`:`<b>No drama left</b><span class="why">No remaining result changes who makes it.</span>`;
+  // headline
+  const bubble=rows[6],last=rows[5];
+  $("headline").textContent=D.final?`${ts[ord[6]].name} goes home.`:bubble.inP<.02?`${bubble.t.name} is almost out of chairs.`:bubble.inP<.5?`${bubble.t.name} is circling the last chair.`:"Seven teams. Six chairs.";
+  $("lede").textContent=D.final?"The regular season is over and the bracket is set.":`Right now ${last.t.name} holds the last chair at ${pct(last.inP).replace("&gt;",">").replace("&lt;","<")}, with ${bubble.t.name} on the outside at ${pct(bubble.inP).replace("&gt;",">").replace("&lt;","<")}.`;
+}
+const PREV={};
+let cur=BASE;render(cur);
+function stamp(D){
+  if(!D.live){$("upd").textContent="Showing start-of-week numbers (estimated projections) until live scores arrive.";return}
+  const t=new Date(D.updatedAt);$("dot").className="dot"+(D.final?"":" live");
+  $("upd").textContent=(D.final?"Final · ":"Live · ")+"updated "+t.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" "+t.toLocaleDateString([], {weekday:"short"});
+}
+stamp(cur);
+const note=m=>{$("upd").textContent=m};
+async function pull(){
+  try{const r=await fetch("data.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();if(!d||!Array.isArray(d.teams))return;
+    if(cur.live&&d.updatedAt===cur.updatedAt)return;
+    cur={live:true,final:!!d.final,updatedAt:d.updatedAt,teams:d.teams.map(t=>({id:String(t.id),name:String(t.name),w:+t.w,l:+t.l,pf:+t.pf,score:+t.score,proj:Math.max(+t.proj,+t.score),done:!!t.done})),games:d.games.map(g=>g.map(String))};
+    render(cur);stamp(cur)}catch(e){if(!cur.live)note("Couldn't load live scores yet. Retrying…")}
+}
+pull();setInterval(pull,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
+}
+</script>
+</body>
+</html>

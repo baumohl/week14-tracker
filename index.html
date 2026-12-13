@@ -336,8 +336,13 @@ function take(d){if(!d||!Array.isArray(d.teams)||!Array.isArray(d.games))return;
   render(cur);stamp(cur)}
 render(cur);stamp(cur);
 if(/github\.io$/.test(location.hostname)){
-  const pull=async()=>{try{const r=await fetch("data.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;take(await r.json())}catch(e){if(!cur.live)note("Couldn't load live scores yet. Retrying…")}};
-  pull();setInterval(pull,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
+  const API="https://api.github.com/repos/baumohl/week14-tracker/contents/data.json?ref=main";
+  const get=async(u,h)=>{const r=await fetch(u,{cache:"no-store",headers:h});if(!r.ok)throw 0;return r.json()};
+  const pull=async()=>{let d=null;
+    try{d=await get(API,{Accept:"application/vnd.github.raw+json"})}catch(e){}
+    try{const p=await get("data.json?t="+Date.now());if(!d||(p.updatedAt||"")>(d.updatedAt||""))d=p}catch(e){}
+    if(d)take(d);else if(!cur.live)note("Couldn't load live scores yet. Retrying…")};
+  pull();setInterval(pull,90000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
 }else(async()=>{
   let c;for(let i=0;i<150&&!(c=window.claude);i++)await new Promise(r=>setTimeout(r,100));
   if(!c||!c.use){note("Live scores can't load in this view.");return}
